@@ -53,4 +53,44 @@ The app will work without Google Sheets - it just won't log searches.
 
 Both apps should now have proper padding and spacing!
 
+---
+
+## Care Team tab (local demo)
+
+The Resource Finder now has two tabs: **Quick Find** (public default) and **Care Team** (PIN-protected).
+
+### Streamlit (local dev)
+
+```bash
+cd heal-ai-website
+python3 -m streamlit run app.py
+```
+
+Open **Community Resource Finder** → **Care Team** tab. Default PIN is in `.streamlit/secrets.toml`:
+
+```toml
+care_team_pin = "careteam"
+```
+
+Referrals save locally to `data/referral_board.json` (no names/MRNs). If Google Sheets is configured, rows also mirror to a `Referral_Board` worksheet; learned site/unit labels go to `Sites_Units`.
+
+### Care Team workspace
+
+After the PIN, social workers **set a workspace** (site + unit) with free text — e.g. `ECMC` and `Floor 6`. New values are remembered for autocomplete next time. Referrals are tagged with that workspace; **My list** filters to your site/unit, **All referrals** shows the aggregate board.
+
+### FastAPI (matches Render production)
+
+```bash
+cd heal-ai-website
+python3 proxy_server.py
+```
+
+Open http://localhost:8502/resource-finder — same Quick Find / Care Team tabs. Set PIN via env:
+
+```bash
+export CARE_TEAM_PIN=careteam
+```
+
+**Do not push to git until you’ve demoed locally** and are ready to deploy.
+
 

@@ -15,6 +15,13 @@
             <p>Find verified local help near you</p>
         </div>
 
+        <div class="finder-tabs" role="tablist">
+            <button type="button" class="finder-tab active" data-tab="quick" id="tabQuick">Quick Find</button>
+            <button type="button" class="finder-tab" data-tab="care" id="tabCare">Care Team</button>
+        </div>
+
+        <div id="quickPanel">
+        <p class="hint">Simple lookup for patients, bedside, or anyone who needs something fast.</p>
         <form id="resourceForm" class="form-compact">
             <div class="form-row">
                 <div class="form-group">
@@ -23,6 +30,7 @@
                         <option value="Food assistance">Food assistance</option>
                         <option value="Housing or shelter">Housing or shelter</option>
                         <option value="Medical care">Medical care</option>
+                        <option value="Dental care">Dental care</option>
                         <option value="Mental health support">Mental health support</option>
                         <option value="Legal aid">Legal aid</option>
                         <option value="Employment services">Employment services</option>
@@ -54,9 +62,165 @@
 
             <button type="submit" class="btn btn-primary" id="submitBtn">Find Resources</button>
         </form>
+        </div>
 
-        <div id="loading" class="loading" style="display: none;">
-            <p>Searching hyperlocal services...</p>
+        <div id="carePanel" style="display: none;">
+            <p class="hint">For social workers and care managers. PIN-protected so the public Quick Find stays simple. Do not enter names, MRNs, or dates of birth.</p>
+            <form id="carePinForm" class="form-compact">
+                <div class="form-group">
+                    <label for="carePin">Care Team PIN</label>
+                    <input type="password" id="carePin" name="carePin" autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-primary" id="careUnlockBtn">Unlock</button>
+                <p class="hint" id="carePinError" style="display:none;color:#ff6b7a;margin-top:0.75rem;"></p>
+            </form>
+            <div id="careWorkspace" style="display:none;">
+                <div id="careWorkspaceSetup" class="form-compact">
+                    <h3>Set your workspace</h3>
+                    <p class="hint">Where are you working today? Type freely — new sites and units are saved for quick pick next time.</p>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="workspaceSite">Site / organization</label>
+                            <input type="text" id="workspaceSite" list="siteSuggestions" placeholder="e.g. ECMC">
+                            <datalist id="siteSuggestions"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label for="workspaceUnit">Unit / floor / team</label>
+                            <input type="text" id="workspaceUnit" list="unitSuggestions" placeholder="e.g. Floor 6">
+                            <datalist id="unitSuggestions"></datalist>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="workspaceSaveBtn">Start Care Team session</button>
+                    <p class="hint" id="workspaceError" style="display:none;color:#ff6b7a;margin-top:0.75rem;"></p>
+                </div>
+                <div id="careWorkspaceActive" style="display:none;">
+                    <div class="workspace-banner">
+                        <span id="workspaceLabel"></span>
+                        <button type="button" class="btn btn-secondary btn-small" id="workspaceChangeBtn">Change workspace</button>
+                    </div>
+                <form id="careSearchForm" class="form-compact">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="careCategory">Need</label>
+                            <select id="careCategory" required>
+                                <option value="Food assistance">Food assistance</option>
+                                <option value="Housing or shelter">Housing or shelter</option>
+                                <option value="Medical care">Medical care</option>
+                                <option value="Dental care">Dental care</option>
+                                <option value="Mental health support">Mental health support</option>
+                                <option value="Legal aid">Legal aid</option>
+                                <option value="Employment services">Employment services</option>
+                                <option value="Addiction recovery">Addiction recovery</option>
+                                <option value="Transportation assistance">Transportation assistance</option>
+                                <option value="Elder care">Elder care</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="careLanguage">Language</label>
+                            <select id="careLanguage">
+                                <option value="English">English</option>
+                                <option value="Spanish">Spanish</option>
+                                <option value="Arabic">Arabic</option>
+                                <option value="Bengali">Bengali</option>
+                                <option value="French">French</option>
+                                <option value="Mandarin">Mandarin</option>
+                                <option value="Hindi">Hindi</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="careZip">ZIP code</label>
+                        <input type="text" id="careZip" placeholder="e.g. 14203" required pattern="[0-9]{5}">
+                    </div>
+                    <div class="form-group">
+                        <label>Population / clinical context (optional)</label>
+                        <div class="chip-row" id="popChips">
+                            <label class="chip"><input type="checkbox" value="Senior"> Senior</label>
+                            <label class="chip"><input type="checkbox" value="Medically complex"> Medically complex</label>
+                            <label class="chip"><input type="checkbox" value="Substance use"> Substance use</label>
+                            <label class="chip"><input type="checkbox" value="Mental health diagnosis"> Mental health diagnosis</label>
+                            <label class="chip"><input type="checkbox" value="Women-specific programs"> Women-specific</label>
+                            <label class="chip"><input type="checkbox" value="Men-specific programs"> Men-specific</label>
+                            <label class="chip"><input type="checkbox" value="LGBTQ+ affirming"> LGBTQ+ affirming</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Coverage (optional)</label>
+                        <div class="chip-row" id="covChips">
+                            <label class="chip"><input type="checkbox" value="Medicaid"> Medicaid</label>
+                            <label class="chip"><input type="checkbox" value="Medicare"> Medicare</label>
+                            <label class="chip"><input type="checkbox" value="Dual eligible (Medicare + Medicaid)"> Dual eligible</label>
+                            <label class="chip"><input type="checkbox" value="Uninsured / self-pay"> Uninsured</label>
+                            <label class="chip"><input type="checkbox" value="VA"> VA</label>
+                            <label class="chip"><input type="checkbox" value="Private / other"> Private / other</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="careFindBtn">Find matching resources</button>
+                </form>
+                <div id="careSaveBox" class="form-compact save-panel" style="display:none;">
+                    <h3>Save search to referral board</h3>
+                    <p class="hint">Select the resources you are trying for this person. Each becomes one board row linked to this search.</p>
+                    <div id="careResourceChecks" class="chip-row"></div>
+                    <div class="form-group">
+                        <label for="careNote">Optional note for this search (no patient identifiers)</label>
+                        <input type="text" id="careNote">
+                    </div>
+                    <button type="button" class="btn btn-secondary" id="careSaveBtn">Save selected to board</button>
+                    <p class="hint" id="careMoreNote" style="display:none;margin-top:0.75rem;"></p>
+                    <button type="button" class="btn btn-primary" id="careFindMoreBtn" style="display:none;margin-top:0.75rem;">Search for 5 more</button>
+                </div>
+                <div class="form-compact">
+                    <h3>Referral board</h3>
+                    <p class="hint">You update status. CBOs do not need accounts.</p>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="boardScope">Board view</label>
+                            <select id="boardScope">
+                                <option value="mine">My list</option>
+                                <option value="all">All referrals</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="boardFilter">Status</label>
+                            <select id="boardFilter">
+                                <option value="All">All</option>
+                                <option>List given</option>
+                                <option>Reached org</option>
+                                <option>Patient connected</option>
+                                <option>Not connected</option>
+                                <option>Unknown</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="boardTable"></div>
+                    <div class="form-row" style="margin-top:1rem;">
+                        <div class="form-group">
+                            <label for="boardId">Update this referral</label>
+                            <select id="boardId"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="boardStatus">New status</label>
+                            <select id="boardStatus">
+                                <option>List given</option>
+                                <option>Reached org</option>
+                                <option>Patient connected</option>
+                                <option>Not connected</option>
+                                <option>Unknown</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="boardUpdateBtn">Update status</button>
+                </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="loading" class="loading-overlay" style="display: none;" aria-live="polite">
+            <div class="loading-card">
+                <div class="loading-spinner"></div>
+                <p id="loadingMessage">Searching hyperlocal services…</p>
+            </div>
         </div>
 
         <div id="results" class="results-card" style="display: none;"></div>
@@ -85,7 +249,7 @@
             results.style.display = 'none';
             error.style.display = 'none';
             pdfDownload.style.display = 'none';
-            loading.style.display = 'block';
+            showLoading('Searching hyperlocal services…');
             submitBtn.disabled = true;
             
             try {
@@ -122,7 +286,7 @@
                 error.textContent = 'Error: ' + err.message;
                 error.style.display = 'block';
             } finally {
-                loading.style.display = 'none';
+                hideLoading();
                 submitBtn.disabled = false;
             }
         });
@@ -247,6 +411,361 @@
                     btn.textContent = 'Download PDF';
                 }
             }
+        });
+
+        document.querySelectorAll('.finder-tab').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.finder-tab').forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+                const care = btn.dataset.tab === 'care';
+                document.getElementById('quickPanel').style.display = care ? 'none' : 'block';
+                document.getElementById('carePanel').style.display = care ? 'block' : 'none';
+            });
+        });
+
+        function checkedValues(rootId) {
+            return Array.from(document.querySelectorAll('#' + rootId + ' input:checked')).map((el) => el.value);
+        }
+
+        function showLoading(message) {
+            document.getElementById('loadingMessage').textContent = message || 'Searching hyperlocal services…';
+            document.getElementById('loading').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function parseResourceNames(text) {
+            const names = [];
+            (text || '').split('\n').forEach((line) => {
+                const m = line.trim().match(/^(?:\d+[.)]|[-*])\s+\*?\*?(.+?)\*?\*?\s*$/);
+                if (!m) return;
+                let name = m[1].split('—')[0].split(' - ')[0].split(':')[0].replace(/\*\*/g, '').trim();
+                if (name.length > 2 && name.length < 120 && !names.includes(name)) names.push(name);
+            });
+            return names;
+        }
+
+        function isNoMoreResults(text) {
+            const t = (text || '').toLowerCase();
+            return t.includes('no additional appropriate services found') || t.trim() === 'no appropriate services found.';
+        }
+
+        function appendSearchResults(existing, newer) {
+            if (isNoMoreResults(newer)) return { text: existing, gotNew: false };
+            if (!existing || !existing.trim() || isNoMoreResults(existing)) return { text: newer.trim(), gotNew: true };
+            return { text: existing.trim() + '\n\n--- Additional options ---\n\n' + newer.trim(), gotNew: true };
+        }
+
+        function renderCareSavePanel() {
+            const box = document.getElementById('careSaveBox');
+            const checks = document.getElementById('careResourceChecks');
+            const moreBtn = document.getElementById('careFindMoreBtn');
+            const moreNote = document.getElementById('careMoreNote');
+            if (!window.lastCareSearch || !window.lastResourceData) {
+                box.style.display = 'none';
+                return;
+            }
+            box.style.display = 'block';
+            const names = parseResourceNames(window.lastResourceData.result);
+            window.careKnownNames = names;
+            if (!names.length) {
+                checks.innerHTML = '<p class="hint">Could not parse names from the list. Save will use numbered lines if you edit results manually.</p>';
+            } else {
+                checks.innerHTML = names.map((name, i) =>
+                    `<label class="chip"><input type="checkbox" value="${name.replace(/"/g, '&quot;')}" checked> ${name}</label>`
+                ).join('');
+            }
+            moreNote.style.display = 'none';
+            if (window.careNoMore) {
+                moreBtn.style.display = 'none';
+                if (window.careMoreNoteText) {
+                    moreNote.textContent = window.careMoreNoteText;
+                    moreNote.style.display = 'block';
+                }
+            } else {
+                moreBtn.style.display = 'inline-block';
+            }
+        }
+
+        function loadWorkspaceFromStorage() {
+            try {
+                const raw = localStorage.getItem('healCareWorkspace');
+                return raw ? JSON.parse(raw) : null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function saveWorkspaceToStorage(site, unit) {
+            localStorage.setItem('healCareWorkspace', JSON.stringify({ site, unit }));
+            window.careWorkspace = { site, unit };
+        }
+
+        function workspaceLabel(site, unit) {
+            return [site, unit].filter(Boolean).join(' · ') || 'Workspace not set';
+        }
+
+        async function loadWorkspaceVocab(site = '') {
+            if (!window.carePin) return;
+            const res = await fetch('/api/workspace/vocab?pin=' + encodeURIComponent(window.carePin) + '&site=' + encodeURIComponent(site || ''));
+            const data = await res.json();
+            if (!data.success) return;
+            document.getElementById('siteSuggestions').innerHTML = (data.sites || []).map((s) => `<option value="${s.replace(/"/g, '&quot;')}"></option>`).join('');
+            document.getElementById('unitSuggestions').innerHTML = (data.units || []).map((u) => `<option value="${u.replace(/"/g, '&quot;')}"></option>`).join('');
+        }
+
+        function showWorkspaceSetup() {
+            document.getElementById('careWorkspaceSetup').style.display = 'block';
+            document.getElementById('careWorkspaceActive').style.display = 'none';
+            const saved = loadWorkspaceFromStorage();
+            if (saved) {
+                document.getElementById('workspaceSite').value = saved.site || '';
+                document.getElementById('workspaceUnit').value = saved.unit || '';
+            }
+        }
+
+        function showWorkspaceActive() {
+            document.getElementById('careWorkspaceSetup').style.display = 'none';
+            document.getElementById('careWorkspaceActive').style.display = 'block';
+            const ws = window.careWorkspace || loadWorkspaceFromStorage() || { site: '', unit: '' };
+            window.careWorkspace = ws;
+            document.getElementById('workspaceLabel').textContent = 'Working as: ' + workspaceLabel(ws.site, ws.unit);
+        }
+
+        async function loadBoard() {
+            if (!window.carePin || !window.careWorkspace) return;
+            const status = document.getElementById('boardFilter').value;
+            const scope = document.getElementById('boardScope').value;
+            const params = new URLSearchParams({
+                pin: window.carePin,
+                status,
+                scope,
+                site: window.careWorkspace.site || '',
+                unit: window.careWorkspace.unit || '',
+            });
+            const res = await fetch('/api/referrals?' + params.toString());
+            const data = await res.json();
+            const table = document.getElementById('boardTable');
+            const idSelect = document.getElementById('boardId');
+            if (!data.success || !data.referrals.length) {
+                table.innerHTML = '<p class="hint">No referrals saved yet.</p>';
+                idSelect.innerHTML = '';
+                return;
+            }
+            table.innerHTML = '<table class="board-table"><thead><tr><th>ID</th><th>Site</th><th>Unit</th><th>ZIP</th><th>Need</th><th>Resource</th><th>Group</th><th>Status</th></tr></thead><tbody>' +
+                data.referrals.map((r) => `<tr><td>${r.id}</td><td>${r.site || ''}</td><td>${r.unit || ''}</td><td>${r.zip}</td><td>${r.category}</td><td>${r.resource_name}</td><td>${r.search_group || ''}</td><td>${r.status}</td></tr>`).join('') +
+                '</tbody></table>';
+            idSelect.innerHTML = data.referrals.map((r) => `<option value="${r.id}">${r.id} — ${r.resource_name}</option>`).join('');
+        }
+
+        document.getElementById('carePinForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const pin = document.getElementById('carePin').value;
+            const err = document.getElementById('carePinError');
+            err.style.display = 'none';
+            const res = await fetch('/api/care-team/unlock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin })
+            });
+            const data = await res.json();
+            if (data.success) {
+                window.carePin = pin;
+                document.getElementById('carePinForm').style.display = 'none';
+                document.getElementById('careWorkspace').style.display = 'block';
+                await loadWorkspaceVocab();
+                const saved = loadWorkspaceFromStorage();
+                if (saved && (saved.site || saved.unit)) {
+                    saveWorkspaceToStorage(saved.site || '', saved.unit || '');
+                    showWorkspaceActive();
+                    loadBoard();
+                } else {
+                    showWorkspaceSetup();
+                }
+            } else {
+                err.textContent = data.error || 'That PIN didn’t match.';
+                err.style.display = 'block';
+            }
+        });
+
+        document.getElementById('workspaceSite').addEventListener('change', async () => {
+            await loadWorkspaceVocab(document.getElementById('workspaceSite').value.trim());
+        });
+
+        document.getElementById('workspaceSaveBtn').addEventListener('click', async () => {
+            const site = document.getElementById('workspaceSite').value.trim();
+            const unit = document.getElementById('workspaceUnit').value.trim();
+            const err = document.getElementById('workspaceError');
+            err.style.display = 'none';
+            const res = await fetch('/api/workspace/remember', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin: window.carePin, site, unit }),
+            });
+            const data = await res.json();
+            if (data.success) {
+                saveWorkspaceToStorage(data.site, data.unit);
+                showWorkspaceActive();
+                loadBoard();
+            } else {
+                err.textContent = data.error || 'Enter at least a site or unit.';
+                err.style.display = 'block';
+            }
+        });
+
+        document.getElementById('workspaceChangeBtn').addEventListener('click', async () => {
+            showWorkspaceSetup();
+            await loadWorkspaceVocab(window.careWorkspace?.site || '');
+        });
+
+        document.getElementById('careSearchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const category = document.getElementById('careCategory').value;
+            const zip_code = document.getElementById('careZip').value;
+            const language = document.getElementById('careLanguage').value;
+            const population = checkedValues('popChips');
+            const coverage = checkedValues('covChips');
+            const submitBtn = document.getElementById('careFindBtn');
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const error = document.getElementById('error');
+            const pdfDownload = document.getElementById('pdfDownload');
+            results.style.display = 'none';
+            error.style.display = 'none';
+            pdfDownload.style.display = 'none';
+            showLoading('Searching with those criteria…');
+            submitBtn.disabled = true;
+            window.careNoMore = false;
+            window.careMoreNoteText = '';
+            try {
+                const response = await fetch('/api/find-resources', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        category, zip_code, language, population, coverage, mode: 'Care Team', result_count: 5
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    results.innerHTML = formatText(data.result);
+                    results.style.display = 'block';
+                    pdfDownload.style.display = 'block';
+                    window.lastResourceData = { category, zip_code, language, result: data.result };
+                    window.lastCareSearch = { category, zip_code, criteria: [...population, ...coverage].join('; '), population, coverage, language };
+                    window.careKnownNames = parseResourceNames(data.result);
+                    window.careNoMore = isNoMoreResults(data.result);
+                    renderCareSavePanel();
+                } else {
+                    error.textContent = 'Error: ' + data.error;
+                    error.style.display = 'block';
+                }
+            } catch (err) {
+                error.textContent = 'Error: ' + err.message;
+                error.style.display = 'block';
+            } finally {
+                hideLoading();
+                submitBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('careFindMoreBtn').addEventListener('click', async () => {
+            if (!window.lastCareSearch || !window.lastResourceData) return;
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const error = document.getElementById('error');
+            const moreBtn = document.getElementById('careFindMoreBtn');
+            error.style.display = 'none';
+            moreBtn.disabled = true;
+            showLoading('Looking for additional local services…');
+            try {
+                const response = await fetch('/api/find-resources', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        category: window.lastCareSearch.category,
+                        zip_code: window.lastCareSearch.zip_code,
+                        language: window.lastCareSearch.language,
+                        population: window.lastCareSearch.population || [],
+                        coverage: window.lastCareSearch.coverage || [],
+                        mode: 'Care Team',
+                        result_count: 5,
+                        exclude_orgs: window.careKnownNames || [],
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    const merged = appendSearchResults(window.lastResourceData.result, data.result);
+                    if (merged.gotNew) {
+                        window.lastResourceData.result = merged.text;
+                        results.innerHTML = formatText(merged.text);
+                        window.careKnownNames = parseResourceNames(merged.text);
+                        window.careNoMore = false;
+                        window.careMoreNoteText = '';
+                    } else {
+                        window.careNoMore = true;
+                        window.careMoreNoteText = 'No additional verified local services found for this search. The model did not add made-up organizations.';
+                    }
+                    renderCareSavePanel();
+                } else {
+                    error.textContent = 'Error: ' + data.error;
+                    error.style.display = 'block';
+                }
+            } catch (err) {
+                error.textContent = 'Error: ' + err.message;
+                error.style.display = 'block';
+            } finally {
+                hideLoading();
+                moreBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('careSaveBtn').addEventListener('click', async () => {
+            if (!window.carePin || !window.lastCareSearch) return;
+            const selected = Array.from(document.querySelectorAll('#careResourceChecks input:checked')).map((el) => el.value).filter(Boolean);
+            if (!selected.length) {
+                alert('Select at least one resource to save.');
+                return;
+            }
+            const res = await fetch('/api/referrals/batch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    pin: window.carePin,
+                    zip_code: window.lastCareSearch.zip_code,
+                    category: window.lastCareSearch.category,
+                    resource_names: selected,
+                    note: document.getElementById('careNote').value,
+                    criteria: window.lastCareSearch.criteria,
+                    site: window.careWorkspace?.site || '',
+                    unit: window.careWorkspace?.unit || '',
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert('Saved ' + data.referrals.length + ' resource(s) to your board (' + (data.search_group || '') + ').');
+                loadBoard();
+            } else {
+                alert(data.error || 'Could not save');
+            }
+        });
+
+        document.getElementById('boardFilter').addEventListener('change', loadBoard);
+        document.getElementById('boardScope').addEventListener('change', loadBoard);
+        document.getElementById('boardUpdateBtn').addEventListener('click', async () => {
+            if (!window.carePin) return;
+            const referral_id = document.getElementById('boardId').value;
+            const status = document.getElementById('boardStatus').value;
+            if (!referral_id) return;
+            const res = await fetch('/api/referrals', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin: window.carePin, referral_id, status })
+            });
+            const data = await res.json();
+            if (data.success) loadBoard();
+            else alert(data.error || 'Could not update');
         });
     </script>
 </body>

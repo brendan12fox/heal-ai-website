@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from openai import OpenAI
 import os
@@ -9,6 +10,9 @@ from dotenv import load_dotenv
 import uvicorn
 from utils.pdf_export import create_pdf_from_text
 from utils.google_sheets import log_resource_search, log_perioperative_usage
+from utils.referral_board import STATUSES, list_referrals, save_referral, save_referrals_batch, update_status
+from utils.resource_search import build_prompt, format_constraints, parse_resource_names
+from utils.workspace_vocab import list_sites, list_units, remember_workspace
 
 load_dotenv()
 
@@ -24,11 +28,76 @@ if not openai_api_key:
     raise ValueError("OPENAI_API_KEY environment variable must be set")
 client = OpenAI(api_key=openai_api_key)
 
+# Model used for resource lookups; it searches the live web via OpenAI's web_search tool.
+SEARCH_MODEL = os.getenv("OPENAI_SEARCH_MODEL", "gpt-5.4-mini")
+
+
+def search_resources_web(prompt: str) -> str:
+    """Ask the model to find resources, letting it search the web for current listings."""
+    kwargs = {}
+    if SEARCH_MODEL.startswith(("gpt-5", "o")):
+        kwargs["reasoning"] = {"effort": "low"}
+    response = client.responses.create(
+        model=SEARCH_MODEL,
+        tools=[{"type": "web_search"}],
+        instructions=(
+            "You are a helpful assistant that finds local community resources. "
+            "Search the web to confirm each organization exists and its address, phone and website are current."
+        ),
+        input=prompt,
+        **kwargs,
+    )
+    return response.output_text.replace("?utm_source=openai", "").strip()
+
 # Request models
 class ResourceRequest(BaseModel):
     category: str
     zip_code: str
     language: str = "English"
+    population: list[str] = []
+    coverage: list[str] = []
+    mode: str = "Quick Find"
+    exclude_orgs: list[str] = []
+    result_count: int = 5
+
+
+class ReferralBatchCreateRequest(BaseModel):
+    pin: str
+    zip_code: str
+    category: str
+    resource_names: list[str]
+    note: str = ""
+    criteria: str = ""
+    site: str = ""
+    unit: str = ""
+    search_group: str = ""
+
+
+class CareTeamPinRequest(BaseModel):
+    pin: str
+
+
+class ReferralCreateRequest(BaseModel):
+    pin: str
+    zip_code: str
+    category: str
+    resource_name: str
+    note: str = ""
+    criteria: str = ""
+    site: str = ""
+    unit: str = ""
+
+
+class WorkspaceRememberRequest(BaseModel):
+    pin: str
+    site: str = ""
+    unit: str = ""
+
+
+class ReferralUpdateRequest(BaseModel):
+    pin: str
+    referral_id: str
+    status: str
 
 class ResourcePDFRequest(BaseModel):
     category: str
@@ -54,55 +123,141 @@ async def resource_finder(request: Request):
 async def perioperative(request: Request):
     return templates.TemplateResponse(request, "perioperative.html")
 
+def _care_team_pin() -> str:
+    return os.getenv("CARE_TEAM_PIN", "careteam")
+
+
+def _pin_ok(pin: str) -> bool:
+    return bool(pin) and pin == _care_team_pin()
+
+
 @app.post("/api/find-resources")
 async def find_resources(request: ResourceRequest):
     """Find community resources using OpenAI"""
-    language_instruction = f"Translate the output into {request.language}." if request.language != "English" else "Present the output in English."
-    
-    prompt = f"""You are acting as a clinical social work assistant helping a healthcare provider identify free or low-cost hyperlocal community resources for vulnerable adults.
-
-Return a list of 3 to 5 unique, verifiable services that provide assistance in the category of **{request.category}**, specifically located in **ZIP Code {request.zip_code}** (and surrounding neighborhoods if necessary).
-
-Requirements:
-- Only include local or regional nonprofits, public agencies, health systems, or government-run services.
-- Each entry must include:
-  • Service Name  
-  • One-sentence description  
-  • Contact Info: Address (with ZIP), phone (if available), website (if available)
-
-Strict Guidelines:
-- Avoid listing national hotlines or broad advice like "try local churches."
-- Do not list duplicate organizations.
-- If no services are found, return: "No appropriate services found."
-- {language_instruction}
-
-Present results as a clean numbered list or table, readable for both patients and care staff."""
+    constraints = format_constraints(request.population, request.coverage)
+    prompt = build_prompt(
+        request.category,
+        request.zip_code,
+        constraints,
+        request.language,
+        count=max(1, min(request.result_count, 5)),
+        exclude_orgs=request.exclude_orgs or None,
+    )
 
     try:
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            messages=[
-                {"role": "system", "content": "You are a helpful assistant that finds local community resources."},
-                {"role": "user", "content": prompt}
-            ],
-            temperature=0.4
-        )
-        result = response.choices[0].message.content.strip()
-        
-        # Log to Google Sheets (non-blocking, same as old implementation)
+        result = await run_in_threadpool(search_resources_web, prompt)
+
         try:
             log_resource_search(
                 zip_code=request.zip_code,
                 category=request.category,
-                language=request.language
+                language=request.language,
+                mode=request.mode,
+                criteria=constraints or "",
             )
         except Exception:
-            # Don't fail the request if logging fails
             pass
         
         return JSONResponse({"success": True, "result": result})
     except Exception as e:
         return JSONResponse({"success": False, "error": str(e)}, status_code=500)
+
+
+@app.post("/api/care-team/unlock")
+async def care_team_unlock(request: CareTeamPinRequest):
+    if _pin_ok(request.pin):
+        return JSONResponse({"success": True})
+    return JSONResponse({"success": False, "error": "That PIN didn’t match."}, status_code=401)
+
+
+@app.get("/api/workspace/vocab")
+async def workspace_vocab(pin: str, site: str = ""):
+    if not _pin_ok(pin):
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+    return JSONResponse(
+        {
+            "success": True,
+            "sites": list_sites(),
+            "units": list_units(site),
+        }
+    )
+
+
+@app.post("/api/workspace/remember")
+async def workspace_remember(request: WorkspaceRememberRequest):
+    if not _pin_ok(request.pin):
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+    site, unit = remember_workspace(request.site, request.unit)
+    if not site and not unit:
+        return JSONResponse(
+            {"success": False, "error": "Enter at least a site or unit."},
+            status_code=400,
+        )
+    return JSONResponse({"success": True, "site": site, "unit": unit})
+
+
+@app.get("/api/referrals")
+async def get_referrals(
+    pin: str,
+    status: str = "All",
+    site: str = "",
+    unit: str = "",
+    scope: str = "all",
+):
+    if not _pin_ok(pin):
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+    rows = list_referrals(site=site, unit=unit, scope=scope)
+    if status and status != "All":
+        rows = [r for r in rows if r.get("status") == status]
+    return JSONResponse({"success": True, "referrals": rows, "statuses": STATUSES})
+
+
+@app.post("/api/referrals")
+async def create_referral(request: ReferralCreateRequest):
+    if not _pin_ok(request.pin):
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+    if not request.resource_name.strip():
+        return JSONResponse({"success": False, "error": "Resource name required"}, status_code=400)
+    row = save_referral(
+        zip_code=request.zip_code,
+        category=request.category,
+        resource_name=request.resource_name,
+        note=request.note,
+        criteria=request.criteria,
+        site=request.site,
+        unit=request.unit,
+    )
+    return JSONResponse({"success": True, "referral": row})
+
+
+@app.post("/api/referrals/batch")
+async def create_referrals_batch(request: ReferralBatchCreateRequest):
+    if not _pin_ok(request.pin):
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+    names = [n.strip() for n in request.resource_names if n.strip()]
+    if not names:
+        return JSONResponse({"success": False, "error": "Select at least one resource"}, status_code=400)
+    rows = save_referrals_batch(
+        zip_code=request.zip_code,
+        category=request.category,
+        resource_names=names,
+        note=request.note,
+        criteria=request.criteria,
+        site=request.site,
+        unit=request.unit,
+        search_group=request.search_group,
+    )
+    return JSONResponse({"success": True, "referrals": rows, "search_group": rows[0].get("search_group") if rows else ""})
+
+
+@app.patch("/api/referrals")
+async def patch_referral(request: ReferralUpdateRequest):
+    if not _pin_ok(request.pin):
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+    updated = update_status(request.referral_id, request.status)
+    if not updated:
+        return JSONResponse({"success": False, "error": "Referral not found"}, status_code=404)
+    return JSONResponse({"success": True, "referral": updated})
 
 @app.post("/api/generate-instructions")
 async def generate_instructions(request: InstructionRequest):

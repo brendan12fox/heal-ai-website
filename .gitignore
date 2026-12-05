@@ -34,9 +34,13 @@ service_account.json
 *.log
 logs/
 
+# Local referral board (demo; not for git)
+data/
+
 # Environment variables
 .env
 .env.local
 .env.*.local
 .env.example
 
+.Rproj.user

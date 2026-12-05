@@ -103,7 +103,13 @@ def initialize_sheets():
         return False
 
 
-def log_resource_search(zip_code: str, category: str, language: str = "English"):
+def log_resource_search(
+    zip_code: str,
+    category: str,
+    language: str = "English",
+    mode: str = "Quick Find",
+    criteria: str = "",
+):
     """Log a resource finder search to Google Sheets (same format as old implementation)"""
     if not LOGGING_ENABLED:
         print("⚠️  Logging disabled - GOOGLE_SERVICE_ACCOUNT_JSON not set")
@@ -114,11 +120,10 @@ def log_resource_search(zip_code: str, category: str, language: str = "English")
         return False
     
     try:
-        # Same format as old Streamlit code: timestamp, zip_code, category
-        # Adding language as 4th column for new data
+        # timestamp, zip, category, language, then mode/criteria for Care Team vs Quick Find
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        _search_sheet.append_row([timestamp, zip_code, category, language])
-        print(f"✅ Logged search: {zip_code}, {category}, {language}")
+        _search_sheet.append_row([timestamp, zip_code, category, language, mode, criteria])
+        print(f"✅ Logged search: {zip_code}, {category}, {language}, {mode}")
         return True
     except Exception as e:
         print(f"⚠️  Error logging resource search: {e}")
