@@ -505,3 +505,209 @@ body {
     }
 }
 
+
+/* Care Team terms popup */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 30, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    padding: 1rem;
+}
+
+.modal-card {
+    background: rgba(30, 30, 46, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    padding: 1.5rem 1.75rem;
+    max-width: 560px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.modal-card h3 {
+    margin-top: 0;
+}
+
+.terms-list {
+    padding-left: 1.2rem;
+    margin: 0 0 1rem;
+    line-height: 1.5;
+}
+
+.terms-list li {
+    margin-bottom: 0.6rem;
+}
+
+.terms-check {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+    cursor: pointer;
+}
+
+.terms-check input {
+    margin-top: 0.25rem;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.modal-actions .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Referral code after saving */
+.code-box {
+    margin-top: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 10px;
+    border: 1px dashed rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.code-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+/* Referral board: one card per referral code */
+.ref-group {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    background: rgba(20, 20, 35, 0.55);
+    margin-bottom: 0.6rem;
+    overflow: hidden;
+}
+
+.ref-group summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.ref-group summary::-webkit-details-marker {
+    display: none;
+}
+
+.ref-group summary::before {
+    content: "▸";
+    opacity: 0.6;
+    transition: transform 0.15s;
+}
+
+.ref-group[open] summary::before {
+    transform: rotate(90deg);
+}
+
+.ref-group[open] summary {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ref-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.ref-need {
+    font-weight: 600;
+}
+
+.ref-meta {
+    font-size: 0.85rem;
+    opacity: 0.7;
+    flex: 1 1 auto;
+}
+
+.ref-pill {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.ref-pill-connected { background: rgba(72, 199, 142, 0.25); color: #7ee2b0; }
+.ref-pill-in-progress { background: rgba(102, 126, 234, 0.25); color: #aab8ff; }
+.ref-pill-not-connected { background: rgba(255, 107, 122, 0.2); color: #ff9aa5; }
+
+.ref-criteria {
+    margin: 0.6rem 1rem 0;
+}
+
+.ref-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.ref-item:first-of-type {
+    border-top: none;
+}
+
+.ref-org {
+    font-size: 0.92rem;
+}
+
+.ref-status {
+    width: auto;
+    min-width: 150px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 560px) {
+    .ref-item {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.ref-pill-due { background: rgba(246, 189, 96, 0.22); color: #f6c97a; }
+.ref-pill-overdue { background: rgba(255, 107, 122, 0.28); color: #ffb0b8; }
+
+.ref-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.ref-reason {
+    width: auto;
+    min-width: 190px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.85rem;
+}
+
+.ref-reason[hidden] {
+    display: none;
+}
+
+.ref-day {
+    font-size: 0.78rem;
+    opacity: 0.65;
+    margin-left: 0.35rem;
+}

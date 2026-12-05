@@ -411,22 +411,20 @@ with care_tab:
                     st.warning("Could not parse resource names from the list. Type them below, one per line.")
                     manual = st.text_area("Resources (one per line)", key="care_manual_resources", height=100)
                     selected_names = [ln.strip() for ln in (manual or "").splitlines() if ln.strip()]
-                note = st.text_input("Optional note for this search (no patient identifiers)", key="care_note")
+                st.caption("No free-text notes by design. Saving creates a referral code to write in the chart.")
                 if st.button("Save selected to board", key="care_save_batch"):
                     if not selected_names:
                         st.error("Select at least one resource to save.")
                     else:
-                        rows = save_referrals_batch(
+                        code, rows = save_referrals_batch(
                             zip_code=st.session_state.get("care_zip_saved", care_zip),
                             category=st.session_state.get("care_cat_saved", care_category),
                             resource_names=selected_names,
-                            note=note,
                             criteria=st.session_state.get("care_criteria_saved", ""),
                             site=st.session_state.get("care_site", ""),
                             unit=st.session_state.get("care_unit", ""),
                         )
-                        group = rows[0].get("search_group", "") if rows else ""
-                        st.success(f"Saved {len(rows)} resource(s) to your board ({group}).")
+                        st.success(f"Saved {len(rows)} resource(s). Referral code: **{code}** (write it in the chart).")
                 st.markdown("</div>", unsafe_allow_html=True)
 
             st.divider()
@@ -453,16 +451,14 @@ with care_tab:
                 st.dataframe(
                     [
                         {
-                            "ID": r["id"],
+                            "Code": r.get("referral_code", ""),
+                            "Month": r.get("month", ""),
                             "Site": r.get("site", ""),
                             "Unit": r.get("unit", ""),
-                            "Updated": r.get("updated", ""),
-                            "ZIP": r.get("zip", ""),
+                            "ZIP": r.get("zip3", ""),
                             "Need": r.get("category", ""),
                             "Resource": r.get("resource_name", ""),
-                            "Group": r.get("search_group", ""),
                             "Status": r.get("status", ""),
-                            "Note": r.get("note", ""),
                         }
                         for r in rows
                     ],
@@ -475,5 +471,5 @@ with care_tab:
                 if st.button("Update status", key="board_update"):
                     updated = update_status(pick, new_status)
                     if updated:
-                        st.success(f"{updated['id']} → {updated['status']}")
+                        st.success(f"{updated['referral_code']} → {updated['status']}")
                         st.rerun()

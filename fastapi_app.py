@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -6,11 +6,24 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from openai import OpenAI
 import os
+import secrets
+from datetime import datetime
 from dotenv import load_dotenv
 import uvicorn
 from utils.pdf_export import create_pdf_from_text
 from utils.google_sheets import log_resource_search, log_perioperative_usage
-from utils.referral_board import STATUSES, list_referrals, save_referral, save_referrals_batch, update_status
+from utils.referral_board import (
+    FOLLOW_UP_DAYS,
+    NOT_CONNECTED_REASONS,
+    OVERDUE_DAYS,
+    STATUSES,
+    IdentifierError,
+    check_no_identifiers,
+    list_referrals,
+    save_referrals_batch,
+    storage_label,
+    update_status,
+)
 from utils.resource_search import build_prompt, format_constraints, parse_resource_names
 from utils.workspace_vocab import list_sites, list_units, remember_workspace
 
@@ -66,26 +79,14 @@ class ReferralBatchCreateRequest(BaseModel):
     zip_code: str
     category: str
     resource_names: list[str]
-    note: str = ""
     criteria: str = ""
     site: str = ""
     unit: str = ""
-    search_group: str = ""
 
 
-class CareTeamPinRequest(BaseModel):
+class CareTeamUnlockRequest(BaseModel):
     pin: str
-
-
-class ReferralCreateRequest(BaseModel):
-    pin: str
-    zip_code: str
-    category: str
-    resource_name: str
-    note: str = ""
-    criteria: str = ""
-    site: str = ""
-    unit: str = ""
+    acknowledged: bool = False
 
 
 class WorkspaceRememberRequest(BaseModel):
@@ -98,6 +99,7 @@ class ReferralUpdateRequest(BaseModel):
     pin: str
     referral_id: str
     status: str
+    reason: str = ""
 
 class ResourcePDFRequest(BaseModel):
     category: str
@@ -123,12 +125,14 @@ async def resource_finder(request: Request):
 async def perioperative(request: Request):
     return templates.TemplateResponse(request, "perioperative.html")
 
-def _care_team_pin() -> str:
-    return os.getenv("CARE_TEAM_PIN", "careteam")
+def _pin_ok(pin: str | None) -> bool:
+    # No default PIN: if CARE_TEAM_PIN is not set, the Care Team side stays locked.
+    expected = os.getenv("CARE_TEAM_PIN", "")
+    return bool(expected) and bool(pin) and secrets.compare_digest(pin, expected)
 
 
-def _pin_ok(pin: str) -> bool:
-    return bool(pin) and pin == _care_team_pin()
+def _unauthorized() -> JSONResponse:
+    return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
 
 
 @app.post("/api/find-resources")
@@ -164,97 +168,100 @@ async def find_resources(request: ResourceRequest):
 
 
 @app.post("/api/care-team/unlock")
-async def care_team_unlock(request: CareTeamPinRequest):
+async def care_team_unlock(request: CareTeamUnlockRequest):
+    if not os.getenv("CARE_TEAM_PIN"):
+        return JSONResponse(
+            {"success": False, "error": "Care Team is not set up on this server yet (CARE_TEAM_PIN missing)."},
+            status_code=503,
+        )
+    if not request.acknowledged:
+        return JSONResponse(
+            {"success": False, "error": "Please read and accept the Care Team terms first."},
+            status_code=400,
+        )
     if _pin_ok(request.pin):
-        return JSONResponse({"success": True})
+        print(f"Care Team unlocked with terms acknowledged at {datetime.now():%Y-%m-%d %H:%M}")
+        return JSONResponse({"success": True, "storage": storage_label()})
     return JSONResponse({"success": False, "error": "That PIN didn’t match."}, status_code=401)
 
 
 @app.get("/api/workspace/vocab")
-async def workspace_vocab(pin: str, site: str = ""):
-    if not _pin_ok(pin):
-        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
-    return JSONResponse(
-        {
-            "success": True,
-            "sites": list_sites(),
-            "units": list_units(site),
-        }
-    )
+async def workspace_vocab(site: str = "", x_care_pin: str | None = Header(default=None)):
+    if not _pin_ok(x_care_pin):
+        return _unauthorized()
+    return JSONResponse({"success": True, "sites": list_sites(), "units": list_units(site)})
 
 
 @app.post("/api/workspace/remember")
 async def workspace_remember(request: WorkspaceRememberRequest):
     if not _pin_ok(request.pin):
-        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
-    site, unit = remember_workspace(request.site, request.unit)
+        return _unauthorized()
+    try:
+        site = check_no_identifiers("Site", request.site)
+        unit = check_no_identifiers("Unit", request.unit)
+    except IdentifierError as e:
+        return JSONResponse({"success": False, "error": str(e)}, status_code=400)
+    site, unit = remember_workspace(site, unit)
     if not site and not unit:
-        return JSONResponse(
-            {"success": False, "error": "Enter at least a site or unit."},
-            status_code=400,
-        )
+        return JSONResponse({"success": False, "error": "Enter at least a site or unit."}, status_code=400)
     return JSONResponse({"success": True, "site": site, "unit": unit})
 
 
 @app.get("/api/referrals")
 async def get_referrals(
-    pin: str,
     status: str = "All",
     site: str = "",
     unit: str = "",
     scope: str = "all",
+    x_care_pin: str | None = Header(default=None),
 ):
-    if not _pin_ok(pin):
-        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
-    rows = list_referrals(site=site, unit=unit, scope=scope)
+    if not _pin_ok(x_care_pin):
+        return _unauthorized()
+    rows = await run_in_threadpool(list_referrals, site, unit, scope)
     if status and status != "All":
         rows = [r for r in rows if r.get("status") == status]
-    return JSONResponse({"success": True, "referrals": rows, "statuses": STATUSES})
-
-
-@app.post("/api/referrals")
-async def create_referral(request: ReferralCreateRequest):
-    if not _pin_ok(request.pin):
-        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
-    if not request.resource_name.strip():
-        return JSONResponse({"success": False, "error": "Resource name required"}, status_code=400)
-    row = save_referral(
-        zip_code=request.zip_code,
-        category=request.category,
-        resource_name=request.resource_name,
-        note=request.note,
-        criteria=request.criteria,
-        site=request.site,
-        unit=request.unit,
+    return JSONResponse(
+        {
+            "success": True,
+            "referrals": rows,
+            "statuses": STATUSES,
+            "reasons": NOT_CONNECTED_REASONS,
+            "follow_up_days": FOLLOW_UP_DAYS,
+            "overdue_days": OVERDUE_DAYS,
+        }
     )
-    return JSONResponse({"success": True, "referral": row})
 
 
 @app.post("/api/referrals/batch")
 async def create_referrals_batch(request: ReferralBatchCreateRequest):
     if not _pin_ok(request.pin):
-        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+        return _unauthorized()
     names = [n.strip() for n in request.resource_names if n.strip()]
     if not names:
         return JSONResponse({"success": False, "error": "Select at least one resource"}, status_code=400)
-    rows = save_referrals_batch(
-        zip_code=request.zip_code,
-        category=request.category,
-        resource_names=names,
-        note=request.note,
-        criteria=request.criteria,
-        site=request.site,
-        unit=request.unit,
-        search_group=request.search_group,
-    )
-    return JSONResponse({"success": True, "referrals": rows, "search_group": rows[0].get("search_group") if rows else ""})
+    try:
+        code, rows = await run_in_threadpool(
+            lambda: save_referrals_batch(
+                zip_code=request.zip_code,
+                category=request.category,
+                resource_names=names,
+                criteria=request.criteria,
+                site=request.site,
+                unit=request.unit,
+            )
+        )
+    except IdentifierError as e:
+        return JSONResponse({"success": False, "error": str(e)}, status_code=400)
+    return JSONResponse({"success": True, "referral_code": code, "referrals": rows})
 
 
 @app.patch("/api/referrals")
 async def patch_referral(request: ReferralUpdateRequest):
     if not _pin_ok(request.pin):
-        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
-    updated = update_status(request.referral_id, request.status)
+        return _unauthorized()
+    if request.status == "Not connected" and request.reason not in NOT_CONNECTED_REASONS:
+        return JSONResponse({"success": False, "error": "Pick a reason it didn't connect."}, status_code=400)
+    updated = await run_in_threadpool(update_status, request.referral_id, request.status, request.reason)
     if not updated:
         return JSONResponse({"success": False, "error": "Referral not found"}, status_code=404)
     return JSONResponse({"success": True, "referral": updated})
