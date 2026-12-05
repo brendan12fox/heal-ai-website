@@ -44,15 +44,15 @@ class InstructionRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
 
 @app.get("/resource-finder", response_class=HTMLResponse)
 async def resource_finder(request: Request):
-    return templates.TemplateResponse("resource_finder.html", {"request": request})
+    return templates.TemplateResponse(request, "resource_finder.html")
 
 @app.get("/perioperative", response_class=HTMLResponse)
 async def perioperative(request: Request):
-    return templates.TemplateResponse("perioperative.html", {"request": request})
+    return templates.TemplateResponse(request, "perioperative.html")
 
 @app.post("/api/find-resources")
 async def find_resources(request: ResourceRequest):
