@@ -8,11 +8,11 @@
 </head>
 <body>
     <div class="container compact">
-        <a href="/" class="back-link">← Back to HEAL-AI Home</a>
+        <a href="/" class="back-link">← HEAL-AI home</a>
         
         <div class="app-header">
-            <h1>🔍 Community Resource Finder</h1>
-            <p>Find verified local help near you</p>
+            <h1>Community Resource Finder</h1>
+            <p>Free and low-cost local help, checked against the web.</p>
         </div>
 
         <div class="finder-tabs" role="tablist">
@@ -75,9 +75,12 @@
                 <p class="hint" id="carePinError" style="display:none;color:#ff6b7a;margin-top:0.75rem;"></p>
             </form>
             <div id="careWorkspace" style="display:none;">
-                <div id="careWorkspaceSetup" class="form-compact">
-                    <h3>Set your workspace</h3>
-                    <p class="hint">Where are you working today? Type freely — new sites and units are saved for quick pick next time.</p>
+                <div class="workspace-banner" id="workspaceView">
+                    <span id="workspaceLabel"></span>
+                    <button type="button" class="link-btn" id="workspaceChangeBtn">Change</button>
+                </div>
+                <div id="careWorkspaceSetup" class="workspace-edit" hidden>
+                    <p class="hint">Where are you working? Optional &mdash; it labels your referrals so <em>My referrals</em> shows just yours. Use a site or unit name, never patient details.</p>
                     <div class="form-row">
                         <div class="form-group">
                             <label for="workspaceSite">Site / organization</label>
@@ -90,14 +93,34 @@
                             <datalist id="unitSuggestions"></datalist>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-primary" id="workspaceSaveBtn">Start Care Team session</button>
+                    <div class="inline-actions">
+                        <button type="button" class="btn btn-primary btn-small" id="workspaceSaveBtn">Save</button>
+                        <button type="button" class="btn btn-secondary btn-small" id="workspaceCancelBtn">Skip for now</button>
+                    </div>
                     <p class="hint" id="workspaceError" style="display:none;color:#ff6b7a;margin-top:0.75rem;"></p>
                 </div>
-                <div id="careWorkspaceActive" style="display:none;">
-                    <div class="workspace-banner">
-                        <span id="workspaceLabel"></span>
-                        <button type="button" class="btn btn-secondary btn-small" id="workspaceChangeBtn">Change workspace</button>
-                    </div>
+                <div id="careWorkspaceActive">
+                <div class="sub-tabs" role="tablist">
+                    <button type="button" class="sub-tab active" data-care-view="find">New referral</button>
+                    <button type="button" class="sub-tab" data-care-view="board">My referrals <span id="boardBadge" class="tab-badge" hidden></span></button>
+                    <button type="button" class="help-btn" id="careHelpBtn" aria-label="How Care Team works" title="How this works">?</button>
+                </div>
+                <div id="careFindView">
+                <div id="careIntro" class="intro-card" hidden>
+                    <h3>How Care Team works</h3>
+                    <ol>
+                        <li><strong>Search</strong> for places that fit the person's need, area and coverage.</li>
+                        <li><strong>Choose places</strong> to try. That creates a referral with a code like <span class="code-inline">HA-7K3PQ</span>.</li>
+                        <li><strong>Give it to the patient:</strong> write the code in the chart and print the slip. Then update how it went under <em>My referrals</em>.</li>
+                    </ol>
+                    <p class="hint">No names or patient details go in here &mdash; the code in the chart is the only link to the person.</p>
+                    <button type="button" class="btn btn-primary btn-small" id="careIntroDismiss">Got it</button>
+                </div>
+                <ol class="stepper" id="careStepper">
+                    <li data-step="1" class="active"><span>1</span> Search</li>
+                    <li data-step="2"><span>2</span> Choose places</li>
+                    <li data-step="3"><span>3</span> Give to patient</li>
+                </ol>
                 <form id="careSearchForm" class="form-compact">
                     <div class="form-row">
                         <div class="form-group">
@@ -156,35 +179,39 @@
                             <label class="chip"><input type="checkbox" value="Private / other"> Private / other</label>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary" id="careFindBtn">Find matching resources</button>
+                    <button type="submit" class="btn btn-primary" id="careFindBtn">Search</button>
                 </form>
-                <div id="careSaveBox" class="form-compact save-panel" style="display:none;">
-                    <h3>Save search to referral board</h3>
-                    <p class="hint">Select the resources you are trying for this person. Each becomes one board row linked to this search.</p>
-                    <div id="careResourceChecks" class="chip-row"></div>
-                    <p class="hint">No free-text notes by design. Saving creates a referral code to write in the chart and on the patient's slip.</p>
-                    <button type="button" class="btn btn-secondary" id="careSaveBtn">Save selected to board</button>
-                    <div id="careCodeBox" class="code-box" style="display:none;">
-                        <div>Referral code: <span id="careCodeValue" class="code-value"></span></div>
-                        <p class="hint">Write this code in the patient's chart. Give the patient the printed slip.</p>
-                        <button type="button" class="btn btn-primary btn-small" id="carePrintBtn">Print referral slip</button>
+                <div id="careDoneView" class="form-compact done-card" hidden>
+                    <p class="done-kicker">Referral created</p>
+                    <div class="done-code" id="careDoneCode"></div>
+                    <p class="hint" id="careDoneSummary"></p>
+                    <ol class="done-steps">
+                        <li>Write <strong id="careDoneCodeInline"></strong> in the patient's chart.</li>
+                        <li>Print the slip and give it to the patient.</li>
+                        <li>Later, update how it went under <em>My referrals</em>.</li>
+                    </ol>
+                    <div class="code-actions">
+                        <button type="button" class="btn btn-primary btn-small" id="carePrintBtn">Print slip</button>
+                        <button type="button" class="btn btn-secondary btn-small" id="careCopyBtn">Copy code</button>
+                        <button type="button" class="btn btn-secondary btn-small" id="careOpenBoardBtn">View in My referrals</button>
+                        <button type="button" class="btn btn-secondary btn-small" id="careNewBtn">Start a new referral</button>
                     </div>
-                    <p class="hint" id="careMoreNote" style="display:none;margin-top:0.75rem;"></p>
-                    <button type="button" class="btn btn-primary" id="careFindMoreBtn" style="display:none;margin-top:0.75rem;">Search for 5 more</button>
                 </div>
+                </div>
+                <div id="careBoardView" hidden>
                 <div class="form-compact">
-                    <h3>Referral board</h3>
-                    <p class="hint">Track by referral code. ZIP is shortened to 3 digits and dates to the month so rows cannot point to one person.</p>
+                    <h3>My referrals</h3>
+                    <p class="hint">Open a referral to record how each place went. Search by the code written in the chart.</p>
                     <div class="form-group">
                         <label for="boardSearch">Find a referral</label>
                         <input type="search" id="boardSearch" placeholder="Referral code, need or organization (e.g. HA-AX9VP, dental)" autocomplete="off">
                     </div>
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="boardScope">Board view</label>
+                            <label for="boardScope">Whose</label>
                             <select id="boardScope">
-                                <option value="mine">My list</option>
-                                <option value="all">All referrals</option>
+                                <option value="mine">My site / unit</option>
+                                <option value="all">Everyone's</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -199,6 +226,7 @@
                     </div>
                     <p class="hint" id="boardCount"></p>
                     <div id="boardTable"></div>
+                </div>
                 </div>
                 </div>
             </div>
@@ -229,6 +257,7 @@
             </div>
         </div>
 
+        <div id="resultsArea">
         <div id="results" class="results-card" style="display: none;"></div>
         
         <div id="pdfDownload" style="display: none; margin-top: 1rem; text-align: center;">
@@ -236,6 +265,16 @@
         </div>
 
         <div id="error" class="error" style="display: none;"></div>
+                <div id="careSaveBox" class="form-compact save-panel" style="display:none;">
+                    <h3>Choose places for this referral</h3>
+                    <p class="hint">Tick the places you'll suggest to this person. You can track each one separately later.</p>
+                    <div id="careResourceChecks" class="chip-row"></div>
+                    <button type="button" class="btn btn-primary" id="careSaveBtn">Create referral</button>
+                    <p class="hint" style="margin-top:0.6rem;">Creates a referral code for the chart and a slip for the patient. No notes or patient details are stored.</p>
+                    <p class="hint" id="careMoreNote" style="display:none;margin-top:0.75rem;"></p>
+                    <button type="button" class="btn btn-secondary" id="careFindMoreBtn" style="display:none;margin-top:0.75rem;">Find 5 more places</button>
+                </div>
+        </div>
     </div>
 
     <script>
@@ -257,6 +296,9 @@
             pdfDownload.style.display = 'none';
             showLoading('Searching hyperlocal services…');
             submitBtn.disabled = true;
+            window.resultsMode = 'quick';
+            document.getElementById('careSaveBox').style.display = 'none';
+            applyView();
             
             try {
                 const response = await fetch('/api/find-resources', {
@@ -419,14 +461,44 @@
             }
         });
 
+        window.mainTab = 'quick';
+        window.careView = 'find';
+        window.resultsMode = null;
+
+        // Results belong to the tab that produced them; the board tab shows only the board.
+        function applyView() {
+            const care = window.mainTab === 'care';
+            document.getElementById('quickPanel').style.display = care ? 'none' : 'block';
+            document.getElementById('carePanel').style.display = care ? 'block' : 'none';
+            document.getElementById('careFindView').hidden = window.careView !== 'find';
+            document.getElementById('careBoardView').hidden = window.careView !== 'board';
+            document.querySelectorAll('.sub-tab').forEach((b) => b.classList.toggle('active', b.dataset.careView === window.careView));
+            const showResults = window.resultsMode === window.mainTab && !(care && (window.careView === 'board' || window.careDone));
+            document.getElementById('resultsArea').hidden = !showResults;
+        }
+
+        function setCareView(view) {
+            window.careView = view;
+            applyView();
+            if (view === 'board') loadBoard();
+        }
+
         document.querySelectorAll('.finder-tab').forEach((btn) => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.finder-tab').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
-                const care = btn.dataset.tab === 'care';
-                document.getElementById('quickPanel').style.display = care ? 'none' : 'block';
-                document.getElementById('carePanel').style.display = care ? 'block' : 'none';
+                window.mainTab = btn.dataset.tab;
+                applyView();
             });
+        });
+
+        document.querySelectorAll('.sub-tab').forEach((btn) => {
+            btn.addEventListener('click', () => setCareView(btn.dataset.careView));
+        });
+        document.getElementById('careOpenBoardBtn').addEventListener('click', () => {
+            document.getElementById('boardSearch').value = '';
+            setCareView('board');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
         function esc(value) {
@@ -530,10 +602,11 @@ li { margin-bottom: 1rem; } a { color: #111; }
             if (!names.length) {
                 checks.innerHTML = '<p class="hint">Could not parse names from the list. Save will use numbered lines if you edit results manually.</p>';
             } else {
-                checks.innerHTML = names.map((name, i) =>
-                    `<label class="chip"><input type="checkbox" value="${name.replace(/"/g, '&quot;')}" checked> ${name}</label>`
+                checks.innerHTML = names.map((name) =>
+                    `<label class="chip"><input type="checkbox" value="${esc(name)}" checked> ${esc(name)}</label>`
                 ).join('');
             }
+            updateCreateCount();
             moreNote.style.display = 'none';
             if (window.careNoMore) {
                 moreBtn.style.display = 'none';
@@ -574,34 +647,95 @@ li { margin-bottom: 1rem; } a { color: #111; }
         }
 
         function showWorkspaceSetup() {
-            document.getElementById('careWorkspaceSetup').style.display = 'block';
-            document.getElementById('careWorkspaceActive').style.display = 'none';
-            const saved = loadWorkspaceFromStorage();
-            if (saved) {
-                document.getElementById('workspaceSite').value = saved.site || '';
-                document.getElementById('workspaceUnit').value = saved.unit || '';
-            }
+            const saved = window.careWorkspace || loadWorkspaceFromStorage();
+            document.getElementById('workspaceSite').value = saved?.site || '';
+            document.getElementById('workspaceUnit').value = saved?.unit || '';
+            document.getElementById('careWorkspaceSetup').hidden = false;
+            document.getElementById('workspaceView').hidden = true;
         }
 
         function showWorkspaceActive() {
-            document.getElementById('careWorkspaceSetup').style.display = 'none';
-            document.getElementById('careWorkspaceActive').style.display = 'block';
+            document.getElementById('careWorkspaceSetup').hidden = true;
+            document.getElementById('workspaceView').hidden = false;
             const ws = window.careWorkspace || loadWorkspaceFromStorage() || { site: '', unit: '' };
             window.careWorkspace = ws;
-            document.getElementById('workspaceLabel').textContent = 'Working as: ' + workspaceLabel(ws.site, ws.unit);
+            const label = [ws.site, ws.unit].filter(Boolean).join(' · ');
+            document.getElementById('workspaceLabel').innerHTML = label
+                ? 'Working at <strong>' + esc(label) + '</strong>'
+                : 'Working at: <em>not set</em>';
+            document.getElementById('workspaceChangeBtn').textContent = label ? 'Change' : 'Set';
+        }
+
+        function updateCreateCount() {
+            const n = document.querySelectorAll('#careResourceChecks input:checked').length;
+            const btn = document.getElementById('careSaveBtn');
+            btn.textContent = n ? `Create referral (${n} place${n === 1 ? '' : 's'})` : 'Create referral';
+            btn.disabled = !n;
+        }
+
+        function careStep(n) {
+            document.querySelectorAll('#careStepper li').forEach((li) => {
+                const step = Number(li.dataset.step);
+                li.classList.toggle('active', step === n);
+                li.classList.toggle('done', step < n);
+            });
+        }
+
+        function showCareDone(ref) {
+            window.careDone = true;
+            document.getElementById('careSearchForm').hidden = true;
+            document.getElementById('careDoneCode').textContent = ref.code;
+            document.getElementById('careDoneCodeInline').textContent = ref.code;
+            document.getElementById('careDoneSummary').textContent =
+                `${ref.category} · ${ref.names.length} place${ref.names.length === 1 ? '' : 's'}: ${ref.names.join(', ')}`;
+            document.getElementById('careDoneView').hidden = false;
+            careStep(3);
+            applyView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function startNewReferral() {
+            window.careDone = false;
+            window.resultsMode = null;
+            window.lastCareSearch = null;
+            document.getElementById('careDoneView').hidden = true;
+            const form = document.getElementById('careSearchForm');
+            form.hidden = false;
+            form.reset();
+            document.getElementById('careSaveBox').style.display = 'none';
+            careStep(1);
+            applyView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function maybeShowIntro(force) {
+            const intro = document.getElementById('careIntro');
+            if (force || !localStorage.getItem('healCareIntroSeen')) {
+                setCareView('find');
+                intro.hidden = false;
+            }
         }
 
         const BOARD_STATUSES = ['List given', 'Reached org', 'Patient connected', 'Not connected', 'Unknown'];
+        // Stored values stay the same (the sheet summary depends on them); only the wording shown changes.
+        const STATUS_LABELS = {
+            'List given': 'Given to patient',
+            'Reached org': 'Patient contacted them',
+            'Patient connected': 'Patient connected',
+            'Not connected': "Didn't connect",
+            'Unknown': 'Unknown',
+        };
         const CLOSED_STATUSES = ['Patient connected', 'Not connected'];
         window.boardOpenCodes = new Set();
 
         async function loadBoard() {
-            if (!window.carePin || !window.careWorkspace) return;
+            if (!window.carePin) return;
+            const ws = window.careWorkspace || { site: '', unit: '' };
             const params = new URLSearchParams({
                 status: 'All',
                 scope: document.getElementById('boardScope').value,
-                site: window.careWorkspace.site || '',
-                unit: window.careWorkspace.unit || '',
+                site: ws.site || '',
+                unit: ws.unit || '',
             });
             const res = await fetch('/api/referrals?' + params.toString(), { headers: { 'X-Care-Pin': window.carePin } });
             const data = await res.json();
@@ -670,6 +804,10 @@ li { margin-bottom: 1rem; } a { color: #111; }
             });
             groups.sort((a, b) => followUpRank(a) - followUpRank(b));  // stable: newest first within each rank
             const needFollowUp = all.filter((g) => groupState(g).followUp).length;
+            const badge = document.getElementById('boardBadge');
+            badge.hidden = !needFollowUp;
+            badge.textContent = needFollowUp;
+            badge.title = needFollowUp + ' need follow-up';
             count.textContent = `Showing ${groups.length} of ${all.length} referral${all.length === 1 ? '' : 's'}` +
                 (needFollowUp ? ` · ${needFollowUp} need${needFollowUp === 1 ? 's' : ''} follow-up` : '');
             if (!groups.length) {
@@ -691,7 +829,7 @@ li { margin-bottom: 1rem; } a { color: #111; }
                         <span class="ref-org">${esc(r.resource_name)} ${dayNote}</span>
                         <span class="ref-controls">
                             <select class="ref-status" data-id="${esc(r.id)}" aria-label="Status for ${esc(r.resource_name)}">
-                                ${BOARD_STATUSES.map((st) => `<option${st === r.status ? ' selected' : ''}>${st}</option>`).join('')}
+                                ${BOARD_STATUSES.map((st) => `<option value="${st}"${st === r.status ? ' selected' : ''}>${STATUS_LABELS[st]}</option>`).join('')}
                             </select>
                             <select class="ref-reason" data-id="${esc(r.id)}" aria-label="Why ${esc(r.resource_name)} didn't connect"${notConnected ? '' : ' hidden'}>
                                 <option value="">Why not?</option>
@@ -795,13 +933,12 @@ li { margin-bottom: 1rem; } a { color: #111; }
                 document.getElementById('careWorkspace').style.display = 'block';
                 await loadWorkspaceVocab();
                 const saved = loadWorkspaceFromStorage();
-                if (saved && (saved.site || saved.unit)) {
-                    saveWorkspaceToStorage(saved.site || '', saved.unit || '');
-                    showWorkspaceActive();
-                    loadBoard();
-                } else {
-                    showWorkspaceSetup();
-                }
+                window.careWorkspace = saved || { site: '', unit: '' };
+                showWorkspaceActive();
+                if (!saved) showWorkspaceSetup();
+                careStep(1);
+                maybeShowIntro(false);
+                loadBoard();
             } else {
                 err.textContent = data.error || 'That PIN didn’t match.';
                 err.style.display = 'block';
@@ -838,6 +975,34 @@ li { margin-bottom: 1rem; } a { color: #111; }
             await loadWorkspaceVocab(window.careWorkspace?.site || '');
         });
 
+        document.getElementById('workspaceCancelBtn').addEventListener('click', () => {
+            // Remember the choice so we don't ask again on this device.
+            if (!loadWorkspaceFromStorage()) saveWorkspaceToStorage('', '');
+            showWorkspaceActive();
+        });
+
+        document.getElementById('careIntroDismiss').addEventListener('click', () => {
+            localStorage.setItem('healCareIntroSeen', '1');
+            document.getElementById('careIntro').hidden = true;
+        });
+        document.getElementById('careHelpBtn').addEventListener('click', () => {
+            const intro = document.getElementById('careIntro');
+            if (!intro.hidden && window.careView === 'find') { intro.hidden = true; return; }
+            maybeShowIntro(true);
+        });
+        document.getElementById('careResourceChecks').addEventListener('change', updateCreateCount);
+        document.getElementById('careNewBtn').addEventListener('click', startNewReferral);
+        document.getElementById('careCopyBtn').addEventListener('click', async (e) => {
+            const code = window.lastReferral?.code || '';
+            try {
+                await navigator.clipboard.writeText(code);
+                e.target.textContent = 'Copied';
+            } catch (err) {
+                e.target.textContent = code;
+            }
+            setTimeout(() => { e.target.textContent = 'Copy code'; }, 1800);
+        });
+
         document.getElementById('careSearchForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const category = document.getElementById('careCategory').value;
@@ -854,7 +1019,8 @@ li { margin-bottom: 1rem; } a { color: #111; }
             error.style.display = 'none';
             pdfDownload.style.display = 'none';
             showLoading('Searching with those criteria…');
-            document.getElementById('careCodeBox').style.display = 'none';
+            window.resultsMode = 'care';
+            applyView();
             submitBtn.disabled = true;
             window.careNoMore = false;
             window.careMoreNoteText = '';
@@ -876,6 +1042,7 @@ li { margin-bottom: 1rem; } a { color: #111; }
                     window.careKnownNames = parseResourceNames(data.result);
                     window.careNoMore = isNoMoreResults(data.result);
                     renderCareSavePanel();
+                    careStep(2);
                 } else {
                     error.textContent = 'Error: ' + data.error;
                     error.style.display = 'block';
@@ -943,10 +1110,7 @@ li { margin-bottom: 1rem; } a { color: #111; }
         document.getElementById('careSaveBtn').addEventListener('click', async () => {
             if (!window.carePin || !window.lastCareSearch) return;
             const selected = Array.from(document.querySelectorAll('#careResourceChecks input:checked')).map((el) => el.value).filter(Boolean);
-            if (!selected.length) {
-                alert('Select at least one resource to save.');
-                return;
-            }
+            if (!selected.length) return;
             const res = await fetch('/api/referrals/batch', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -963,9 +1127,8 @@ li { margin-bottom: 1rem; } a { color: #111; }
             const data = await res.json();
             if (data.success) {
                 window.lastReferral = { code: data.referral_code, names: selected, category: window.lastCareSearch.category };
-                document.getElementById('careCodeValue').textContent = data.referral_code;
-                document.getElementById('careCodeBox').style.display = 'block';
                 window.boardOpenCodes.add(data.referral_code);
+                showCareDone(window.lastReferral);
                 loadBoard();
             } else {
                 alert(data.error || 'Could not save');
